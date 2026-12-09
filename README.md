@@ -75,7 +75,7 @@ npm run typecheck
 npm run test:audio
 ```
 
-An optional [GitHub Actions template](docs/frontend-ci.yml.example) runs these frontend checks on Node.js 24. Copy it to `.github/workflows/ci.yml` using a credential with workflow-write permission to enable it; it is not active yet.
+[GitHub Actions](.github/workflows/ci.yml) runs all of these on every push to `main` and every pull request: the Node tests, build and type check on Node.js 24, and the Python tests on Python 3.11 with FFmpeg.
 
 Build before the standalone type check in a fresh checkout so Next.js generates route types. Real model smoke checks and dataset benchmarks are documented separately; unit tests do not establish transcription accuracy on arbitrary music.
 

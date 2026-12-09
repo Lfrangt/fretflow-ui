@@ -19,9 +19,9 @@ npm run typecheck
 npm run test:audio
 ```
 
-The optional [CI template](docs/frontend-ci.yml.example) runs the first three checks
-on Node.js 24. It is not enabled yet. Python/model verification is separate; include
-the relevant commands and results in a worker pull request.
+[CI](.github/workflows/ci.yml) runs all four checks on every pull request. Real
+model smoke checks and benchmarks are separate; include the relevant commands and
+results in a worker pull request.
 
 ## Useful bug reports
 

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (Node tests, build, typecheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run typecheck
+
+  worker:
+    name: Worker (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install Python dependencies
+        # requirements.lock.txt is resolved on macOS. On Linux, basic-pitch 0.4.0
+        # would pull TensorFlow (no Python 3.11 wheel in range), so it is installed
+        # without dependencies; the worker uses its ONNX model through onnxruntime.
+        # torch comes from the CPU-only index to skip the multi-GB CUDA wheels.
+        run: |
+          uv venv --python 3.11 .venv-audio
+          uv pip install --python .venv-audio/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==$(grep '^torch==' requirements.lock.txt | cut -d= -f3)"
+          grep -vE '^(basic-pitch|coremltools)==' requirements.lock.txt > /tmp/requirements.linux.txt
+          uv pip install --python .venv-audio/bin/python -r /tmp/requirements.linux.txt
+          uv pip install --python .venv-audio/bin/python --no-deps "$(grep '^basic-pitch==' requirements.lock.txt)"
+      - run: .venv-audio/bin/python -m pytest -q
