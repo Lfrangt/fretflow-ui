@@ -71,6 +71,8 @@ What makes it good to play:
 - One hand has to reach it. Stay in one position for a phrase; use open strings.
 - Put the melody on the top strings, on or above the chord's highest note, with the bass
   string below it. Change the key or the capo before you accept an awkward stretch.
+- Plain chord names get open shapes near the nut. For a player who wants to sit higher up the
+  neck, give your own fingerings under `shapes`.
 - Use the song's real form: intro, verse, chorus. A complete verse and chorus that work are
   better than a whole song that is half right.
 - Match the rhythm to the style. Write your own pattern when the four built-in ones are too plain.

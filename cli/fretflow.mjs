@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // FretFlow on your own computer. No dependencies here: `setup` must run before npm install.
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openAsBlob, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openAsBlob, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -169,7 +169,7 @@ async function open(name, browser) {
 }
 
 async function listen(recording, options) {
-  if (!recording || !existsSync(recording)) stop("Give the path of an audio or video file on this computer. FretFlow does not download songs.");
+  if (!recording || !statSync(recording, { throwIfNoEntry: false })?.isFile()) stop("Give the path of an audio or video file on this computer. FretFlow does not download songs.");
   const { songId } = await import("../lib/song-store.ts");
   const { evidenceText } = await import("../lib/song-evidence.ts");
   const number = (name, fallback) => {
@@ -181,7 +181,9 @@ async function listen(recording, options) {
   const split = options.split ?? (vocalModel() ? "vocals" : "none");
   const separation = { vocals: "instrumental", guitar: "guitar", none: "none" }[split] ?? stop("--split must be vocals, guitar or none.");
   const base = songId(path.basename(recording, path.extname(recording))) || "recording";
-  const file = path.join(state, "heard", `${base}-${split}-${from}-${to ?? "end"}.json`);
+  // The size and time keep two recordings with the same name apart.
+  const { size, mtimeMs } = statSync(recording);
+  const file = path.join(state, "heard", `${base}-${split}-${from}-${to ?? "end"}-${size.toString(36)}${Math.round(mtimeMs).toString(36)}.json`);
   if (!existsSync(file)) {
     if (!audioReady()) stop(`Recording analysis is not installed. Run: ${self} setup audio`);
     const port = Number(process.env.FRETFLOW_WORKER_PORT || 8771), api = `http://127.0.0.1:${port}/api`;

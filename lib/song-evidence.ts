@@ -13,9 +13,10 @@ export function evidenceText(result: Analysis, options: { bpm?: number; barBeats
   const offset = options.offset ?? chords[0]?.start ?? 0;
   const beatSeconds = 60 / bpm, barSeconds = beatSeconds * barBeats;
   const count = Math.max(1, Math.ceil((result.duration - offset - .05) / barSeconds));
+  const key = result.key?.label.replace("大调", "major").replace("小调", "minor") ?? "unknown";
   const position = (time: number, start: number) => String(Number(((time - start) / beatSeconds + 1).toFixed(2)));
   const lines = [
-    `Tempo ${options.bpm ? "" : "about "}${Number(bpm.toFixed(1))} BPM, ${barBeats} beats per bar, bar 1 starts at ${offset.toFixed(2)} s, estimated key ${result.key?.label ?? "unknown"}.`,
+    `Tempo ${options.bpm ? "" : "about "}${Number(bpm.toFixed(1))} BPM, ${barBeats} beats per bar, bar 1 starts at ${offset.toFixed(2)} s, estimated key ${key}.`,
     "Estimates from a model. Tempo can be half or double, bar 1 can be late, and notes include other instruments.", ""
   ];
   for (let bar = 0; bar < count; bar++) {

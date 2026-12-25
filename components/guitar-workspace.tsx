@@ -1077,7 +1077,7 @@ export function GuitarWorkspace() {
       <div className="home-practice-display-modes" role="group" aria-label={t("Practice display")}>
         {([["all", "Show all"], ["tab", "TAB only"], ["chords", "Chords only"]] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={homeDisplay === mode} onClick={() => chooseHomeDisplay(mode)}>{t(label)}</button>)}
       </div>
-      {homeDisplay !== "chords" && <HomePracticeScoreView score={followsPerformance ? homeScore : null} getTime={readHomeScoreTime} seek={seekHomeScore}
+      {homeDisplay !== "chords" && <HomePracticeScoreView capo={activeLocalSong?.capo} score={followsPerformance ? homeScore : null} getTime={readHomeScoreTime} seek={seekHomeScore}
         interactionKey={`${performanceMode}:${panel ?? ""}:${transcriptionOpen}`}
         onUseNotes={!followsPerformance && homeScore?.notes.length ? () => switchPlaybackMode("notes") : undefined}
         onScrubStart={startHomeScrub} onScrubEnd={endHomeScrub} range={performanceData ? practiceRange(performanceData, loopMode, loopStart) : { start: 0, end: 0 }}
