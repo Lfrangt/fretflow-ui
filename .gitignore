@@ -72,3 +72,7 @@ playwright-report/
 coverage/
 *.tsbuildinfo
 /public/alphatab/
+
+# Songs made on this computer, and the servers and analyses of the local CLI.
+/songs/
+/.fretflow/
