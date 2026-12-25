@@ -815,7 +815,13 @@ export const messages = {
   "Audio only · {percent}% less to upload": "仅上传音轨 · 传输量减少 {percent}%",
   "Cancel upload": "取消上传",
   "Upload cancelled.": "上传已取消。",
-  "Upload stalled. Check your connection and try again.": "上传连接长时间没有响应，请检查网络后重试。"
+  "Upload stalled. Check your connection and try again.": "上传连接长时间没有响应，请检查网络后重试。",
+  "Song file": "歌曲文件",
+  "Capo {fret}": "变调夹 {fret} 品",
+  "Written from memory. Check it by ear.": "凭记忆写的谱，请对着原曲听一遍。",
+  "Your own arrangement": "自己的编配",
+  "This song is not on this computer.": "这台电脑上没有这首歌。",
+  "The local song could not be read.": "读不到这首本地歌曲。"
 } as const;
 
 export type MessageKey = keyof typeof messages;

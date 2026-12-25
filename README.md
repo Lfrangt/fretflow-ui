@@ -18,6 +18,27 @@ This repository includes the current web app, the separately hosted Python analy
 - Review and edit results, compare original and simulated playback, and export PDF chord charts or Beta notation, chord TXT/CSV, MIDI, MusicXML and Guitar Pro files.
 - Manually assign detected notes to Guitar 1 / Guitar 2, view and audition either part, and export separate instrument tracks in MIDI, MusicXML and Guitar Pro. This does not separate two guitars in mixed audio.
 
+## Ask your coding agent for a song
+
+If you use Claude Code or Codex, paste this into it, with your song:
+
+```text
+Clone https://github.com/Lfrangt/fretflow-ui, read docs/PLAY-A-SONG.md in it, and make me a guitar version of <your song>.
+```
+
+It installs FretFlow on your computer, writes the chords and TAB, checks that a hand can play them, and opens the song on the fretboard. Then keep talking: "simpler", "add a fill here", "make that a ninth chord". The page follows along. It uses the agent you already have; FretFlow needs no account or API key.
+
+Already cloned? Open your agent in the folder and name a song, or run `node cli/fretflow.mjs make "<your song>"`. To see it without an agent:
+
+```sh
+node cli/fretflow.mjs setup
+node cli/fretflow.mjs open amazing-grace
+```
+
+From a song name alone, the agent writes what it knows, so check it by ear. With a recording you have, it can listen first: see [the guide](docs/PLAY-A-SONG.md) and [the song format](docs/SONG-FILE.md).
+
+**中文**：把上面那句话连同歌名贴给你的 Claude Code 或 Codex，它会在你自己的电脑上装好 FretFlow、写好和弦与六线谱并打开指板。之后直接说「简单一点」「这里加点花」，页面会跟着变。用的是你已有的 agent，不需要 FretFlow 账号或 API key。
+
 ## Run the web app
 
 Use **Node.js 22.18 or newer** and npm. Node.js 24 is recommended.
