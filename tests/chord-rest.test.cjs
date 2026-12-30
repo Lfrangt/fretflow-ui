@@ -28,7 +28,7 @@ function harness() {
   const context = {
     state: 'running', currentTime: 0,
     createOscillator() {
-      const voice = { ...node(), frequency: parameter(), detune: parameter(), stops: [], start() {}, stop(at) { this.stops.push(at); } };
+      const voice = { ...node(), frequency: { ...parameter(), setValueAtTime(value) { this.value = value; } }, detune: parameter(), stops: [], start() {}, stop(at) { this.stops.push(at); } };
       voices.push(voice); return voice;
     },
     createGain: () => ({ ...node(), gain: parameter() }),
@@ -36,7 +36,7 @@ function harness() {
   };
   const state = {
     activeTone: { oscillator: 'triangle', detune: 0, filter: 1500, gain: .07, decay: 1.45 },
-    activeIndex: 0, soundEnabled: true,
+    activeIndex: 0, soundEnabled: true, songTuning: 'standard',
     connectedShapes: [[{ string: 0, fret: 3 }], [], [{ string: 1, fret: 2 }]],
     openStringMidi: [40, 45], midiToFrequency: midi => 440 * 2 ** ((midi - 69) / 12),
     chordPlayGeneration: { current: 0 }, chordVoicesRef: { current: new Set() }, chordToneRef: { current: null },
@@ -86,4 +86,15 @@ test('ordinary chord changes preserve the shared tone graph and sustained decay'
   assert.equal(h.rigs.length, 1);
   assert.equal(h.rigs[0].disposed, false);
   assert.ok(h.voices.every(voice => voice.stops.length === 1 && voice.stops[0] > 0));
+});
+
+test('drop D lowers the sixth string of a song chord, but not a shape from the chord finder', async () => {
+  const h = harness(), shape = [{ string: 6, fret: 0 }];
+  h.state.openStringMidi = { 6: 40 }; h.state.connectedShapes = [shape];
+  await h.play('E');
+  h.state.songTuning = 'drop-d';
+  await h.play('D');
+  await h.play('', undefined, true, 0, undefined, shape);
+  const midis = h.voices.filter((_, index) => index % 2 === 0).map(voice => Math.round(69 + 12 * Math.log2(voice.frequency.value / 440)));
+  assert.deepEqual(midis, [40, 38, 40]);
 });
