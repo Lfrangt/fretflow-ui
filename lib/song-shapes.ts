@@ -1,4 +1,4 @@
-import { voicingCandidates, type GuitarMarker } from "./guitar-voicing.ts";
+import { voicingCandidates, type FretRange, type GuitarMarker } from "./guitar-voicing.ts";
 
 /** Frets from string 6 to string 1, counted from the capo. -1 is a muted string. */
 export type ChordShape = number[];
@@ -74,4 +74,23 @@ export function shapeMarkers(shape: ChordShape, chord: string, tuning: Tuning, c
     string: 6 - index, fret: fret + capo, finger: 0,
     interval: INTERVALS[(OPEN_STRINGS[tuning][index] + fret - root + 120) % 12]
   }]).reverse();
+}
+
+/** Other fingerings for a chord in a song. The range counts from the capo; the result is absolute. */
+export function songVoicings(chord: string, range: FretRange, capo: number, tuning: Tuning, seeds: GuitarMarker[] = []): GuitarMarker[][] {
+  const last = 21 - capo;
+  return voicingCandidates(chord, { min: Math.min(range.min, last), max: Math.min(range.max, last) }, seeds).flatMap(shape => {
+    // Drop D lowers only the sixth string; two frets higher keeps its pitch.
+    const placed = tuning === "drop-d" ? shape.map(marker => marker.string === 6 ? { ...marker, fret: marker.fret + 2, finger: 0 } : marker) : shape;
+    const fretted = placed.filter(marker => marker.fret > 0).map(marker => marker.fret);
+    if (Math.max(0, ...fretted) > last || Math.max(0, ...fretted) - Math.min(...fretted, 21) > 4) return [];
+    return [capo ? placed.map(marker => ({ ...marker, fret: marker.fret + capo })) : placed];
+  });
+}
+
+/** The sounding name of a chord whose name counts from the capo. */
+export function soundingChord(chord: string, capo: number) {
+  if (!capo || chord === "N.C.") return chord;
+  const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  return chord.replace(/^[A-G][#b]?|(?<=\/)[A-G][#b]?/g, name => names[(pitchClass(name) + capo) % 12]);
 }

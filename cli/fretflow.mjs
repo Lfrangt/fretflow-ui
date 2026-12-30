@@ -171,7 +171,9 @@ async function open(name, browser) {
 async function listen(recording, options) {
   if (!recording || !statSync(recording, { throwIfNoEntry: false })?.isFile()) stop("Give the path of an audio or video file on this computer. FretFlow does not download songs.");
   const { songId } = await import("../lib/song-store.ts");
-  const { evidenceText } = await import("../lib/song-evidence.ts");
+  const { evidenceOptions, evidenceText } = await import("../lib/song-evidence.ts");
+  let grid;
+  try { grid = evidenceOptions(options); } catch (error) { stop(error.message); }
   const number = (name, fallback) => {
     if (options[name] === undefined) return fallback;
     const value = Number(options[name]);
@@ -211,7 +213,7 @@ async function listen(recording, options) {
       await sleep(1000);
     }
   }
-  console.log(evidenceText(JSON.parse(readFileSync(file, "utf8")), { bpm: number("bpm"), offset: number("offset"), barBeats: number("beats") }));
+  console.log(evidenceText(JSON.parse(readFileSync(file, "utf8")), grid));
   console.log(`Full result: ${path.relative(process.cwd(), file)}`);
 }
 

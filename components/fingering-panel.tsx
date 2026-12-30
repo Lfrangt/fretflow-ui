@@ -5,11 +5,11 @@ import { useLanguage } from "./language-provider";
 import { ChordThumbnail } from "./chord-thumbnail";
 import { shapeId, type FretRange, type GuitarMarker } from "@/lib/guitar-voicing";
 
-export function FingeringPanel({ chords, index, onIndex, range, onRange, candidates, selected, onChoose, pinned, onReset, sourceShape, videoFile, onVideo, chordTime }: {
+export function FingeringPanel({ chords, index, onIndex, range, onRange, candidates, selected, onChoose, pinned, onReset, sourceShape, videoFile, onVideo, chordTime, capo = 0, tuning = "standard" }: {
   chords: string[]; index: number; onIndex: (index: number) => void;
   range: FretRange; onRange: (range: FretRange) => void; candidates: GuitarMarker[][]; selected: GuitarMarker[];
   onChoose: (shape: GuitarMarker[]) => void; pinned: boolean; onReset: () => void; sourceShape?: GuitarMarker[];
-  videoFile: File | null; onVideo: (file: File | null) => void; chordTime: number;
+  videoFile: File | null; onVideo: (file: File | null) => void; chordTime: number; capo?: number; tuning?: "standard" | "drop-d";
 }) {
   const { t } = useLanguage();
   const video = useRef<HTMLVideoElement>(null);
@@ -54,10 +54,10 @@ export function FingeringPanel({ chords, index, onIndex, range, onRange, candida
       <p className="field-hint">{t("The video stays in this browser. Align the start time, pause on the fretting hand, then choose a matching shape below. Visual fingering recognition is not automatic; text-chart timing may need adjustment.")}</p>
       {error && <p role="alert" className="field-error">{t(error)}</p>}
     </details>
-    <p className="field-hint">{t("Standard tuning · no capo. Suggested finger numbers are starting points; adjust them for your hand and muting.")}</p>
+    <p className="field-hint">{capo ? `${t("Capo {fret}", { fret: capo })} · ${t("Frets count from the capo.")} ` : ""}{tuning === "drop-d" ? `${t("Drop D")} · ` : ""}{t(capo || tuning !== "standard" ? "Suggested finger numbers are starting points; adjust them for your hand and muting." : "Standard tuning · no capo. Suggested finger numbers are starting points; adjust them for your hand and muting.")}</p>
     <div className="voicing-candidates" role="group" aria-label={t("Alternative fingerings")}>
       {choices.map((shape, i) => <button key={shapeId(shape)} aria-pressed={shapeId(shape) === shapeId(selected)} onClick={() => onChoose(shape)}>
-        <ChordThumbnail chord={chords[index]} markers={shape} /><small>{sourceShape && shapeId(shape) === shapeId(sourceShape) ? t("Written in source score") : t("Option {number}", { number: i + 1 })}</small>
+        <ChordThumbnail chord={chords[index]} markers={shape} capo={capo} /><small>{sourceShape && shapeId(shape) === shapeId(sourceShape) ? t("Written in source score") : t("Option {number}", { number: i + 1 })}</small>
       </button>)}
     </div>
     {!choices.length && <p role="status">{t("No suggested shape in this range. Try another range or review the chord symbol.")}</p>}

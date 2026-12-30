@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { compileSong, handProblem, songPerformance, PATTERNS } from '../lib/song-file.ts';
-import { chordShape, OPEN_SHAPES, OPEN_STRINGS, parseShape, pitchClass } from '../lib/song-shapes.ts';
+import { chordShape, OPEN_SHAPES, OPEN_STRINGS, parseShape, pitchClass, songVoicings, soundingChord } from '../lib/song-shapes.ts';
 import { isSongId, songId } from '../lib/song-store.ts';
 import { textTab } from '../lib/song-tab.ts';
-import { evidenceText } from '../lib/song-evidence.ts';
+import { evidenceOptions, evidenceText } from '../lib/song-evidence.ts';
 
 const song = (bars, extra = {}) => ({ format: 'fretflow-song/1', title: 'Test', bpm: 60, sections: [{ name: 'A', bars }], ...extra });
 const compiled = (...args) => {
@@ -138,4 +140,44 @@ test('evidence is written on the bar grid and can be read again at another tempo
 test('Claude Code and Codex read the same instructions', () => {
   const read = folder => readFileSync(new URL(`../${folder}/skills/fretflow-song/SKILL.md`, import.meta.url), 'utf8');
   assert.equal(read('.claude'), read('.agents'));
+});
+
+test('another fingering keeps the chord it is named after, with a capo or in drop D', () => {
+  for (const [capo, tuning] of [[0, 'standard'], [2, 'standard'], [7, 'standard'], [0, 'drop-d'], [2, 'drop-d']]) for (const chord of ['G', 'C', 'Em', 'D/F#']) {
+    for (const range of [{ min: 0, max: 5 }, { min: 5, max: 12 }, { min: 8, max: 17 }]) {
+      const choices = songVoicings(chord, range, capo, tuning);
+      assert.ok(choices.length, `${chord} capo ${capo} ${range.min}-${range.max}`);
+      for (const markers of choices) {
+        assert.ok(markers.every(marker => marker.fret >= capo && marker.fret <= 21), 'no fret behind the capo or past the neck');
+        // Take the capo away again: what is left has to spell the printed name.
+        const shape = Array(6).fill(-1);
+        for (const marker of markers) shape[6 - marker.string] = marker.fret - capo;
+        const pitches = shape.flatMap((fret, index) => fret < 0 ? [] : [OPEN_STRINGS[tuning][index] + fret]);
+        const [root, bass = root] = chord.replace('m', '').split('/').map(pitchClass);
+        const tones = (chord.includes('m') ? [0, 3, 7] : [0, 4, 7]).map(tone => (root + tone) % 12);
+        assert.deepEqual([...new Set(pitches.map(pitch => pitch % 12))].sort(), [...tones].sort(), `${chord} capo ${capo} ${tuning} ${shape}`);
+        if (chord.includes('/')) assert.equal(Math.min(...pitches) % 12, bass);
+      }
+    }
+  }
+});
+
+test('chord names move up by the capo when the capo is dropped', () => {
+  assert.deepEqual(['G', 'Bm7', 'D/F#', 'N.C.'].map(name => soundingChord(name, 2)), ['A', 'C#m7', 'E/Ab', 'N.C.']);
+  assert.equal(soundingChord('Bb', 0), 'Bb');
+});
+
+test('listening options that cannot make a bar grid are refused with a reason', () => {
+  for (const beats of ['0', '0.0001', '-1', 'x', '', '33', 'Infinity']) assert.throws(() => evidenceOptions({ beats }), /--beats must be a number from 1 to 32/, beats);
+  for (const bpm of ['0', '1e9', 'x']) assert.throws(() => evidenceOptions({ bpm }), /--bpm must be a number from 30 to 240/, bpm);
+  assert.throws(() => evidenceOptions({ offset: '-1' }), /--offset/);
+  assert.deepEqual(evidenceOptions({ beats: '3', bpm: '92.5', offset: '0' }), { barBeats: 3, bpm: 92.5, offset: 0 });
+  assert.deepEqual(evidenceOptions({}), { barBeats: undefined, bpm: undefined, offset: undefined });
+});
+
+test('the listen command refuses a bad bar length before it does any work', () => {
+  const cli = fileURLToPath(new URL('../cli/fretflow.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 'listen', cli, '--beats', '0'], { encoding: 'utf8', timeout: 20_000 });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.trim(), '--beats must be a number from 1 to 32.');
 });

@@ -6,8 +6,22 @@ type Analysis = {
   notes: { start: number; end: number; midi: number; activation: number; excluded?: boolean }[];
 };
 
+type EvidenceOptions = { bpm?: number; barBeats?: number; offset?: number };
+
+/** Reads the command-line values. A bar grid needs a real tempo and at least one beat per bar. */
+export function evidenceOptions(values: { bpm?: string; beats?: string; offset?: string }): EvidenceOptions {
+  const number = (name: "bpm" | "beats" | "offset", min: number, max: number) => {
+    const text = values[name];
+    if (text === undefined) return undefined;
+    const value = text.trim() ? Number(text) : NaN;
+    if (!(value >= min && value <= max)) throw new Error(`--${name} must be a number from ${min} to ${max}.`);
+    return value;
+  };
+  return { bpm: number("bpm", 30, 240), barBeats: number("beats", 1, 32), offset: number("offset", 0, 86400) };
+}
+
 /** What the local analysis heard, on a bar grid a person or an agent can read. */
-export function evidenceText(result: Analysis, options: { bpm?: number; barBeats?: number; offset?: number } = {}) {
+export function evidenceText(result: Analysis, options: EvidenceOptions = {}) {
   const bpm = options.bpm ?? result.tempo?.bpm ?? 120, barBeats = options.barBeats ?? 4;
   const chords = result.chords.filter(chord => chord.root !== null);
   const offset = options.offset ?? chords[0]?.start ?? 0;
