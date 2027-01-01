@@ -24,7 +24,7 @@ function spell(ticks: number, known = new Map<number, typeof WRITTEN | null>()):
   return known.get(ticks)!;
 }
 
-// The classroom takes in only plain words, 200 characters at most (fretflow-web, lib/classroom-handoff.ts).
+// The classroom takes in only plain words, 200 characters at most.
 const quote = (text: string) => `"${text.replace(/[\s\u0000-\u001f]+/g, " ").replace(/["\\]/g, "'").replace(/</g, "‹").replace(/>/g, "›").trim().slice(0, 200)}"`;
 
 /** The song as an alphaTex score: what www.fretflow.io opens. Frets count from the capo, as in the song file. */
