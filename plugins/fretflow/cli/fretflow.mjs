@@ -171,7 +171,7 @@ async function send(name, browser) {
   const page = path.join(state, `${path.basename(file, ".json")}.html`);
   writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>FretFlow</title><script>location.replace(${JSON.stringify(address)})</script>\n`);
   if (browser) browse(windows ? page : pathToFileURL(page).href);
-  console.log(`${song.title} ${browser ? "opens in the browser" : "is ready"}. If no page appears, open this file: ${page}\nOr this address:\n${address}\nIt is kept under "My practice" in that browser. After a change, send it again.`);
+  console.log(`${song.title} ${browser ? "opens in the browser" : "is ready"}. If no page appears, open this file: ${page}\nOr this address:\n${address}\nPress Save there to keep it in "My practice". After a change, send it again.`);
 }
 
 /** Starts a server that outlives this command, and waits until it answers. */

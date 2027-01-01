@@ -99,8 +99,8 @@ node cli/fretflow.mjs send song-title
 ```
 
 This opens the song in the classroom on www.fretflow.io, in their own browser, where they practise.
-The song travels in the part of the address after `#`, which browsers do not send to a server. It is
-kept under "My practice" in that browser. If no page appears, for example because you run in a
+The song travels in the part of the address after `#`, which browsers do not send to a server. The
+page only shows it until they press Save, which keeps it in "My practice": tell them so. If no page appears, for example because you run in a
 sandbox, give them the file or the address that the command prints.
 
 Then tell them, briefly: the key and capo, which chords they need, what is certain and what to check

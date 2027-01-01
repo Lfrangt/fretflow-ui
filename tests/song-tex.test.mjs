@@ -50,9 +50,9 @@ test('capo, drop D, metres, odd rhythms and rests keep their sound', () => {
 });
 
 test('words from the song file cannot break the score', () => {
-  const song = compiled(['C'], { title: 'The "one" \\ two\n}', artist: '茉莉 {x}' });
+  const song = compiled(['C'], { title: 'The "one" \\ <two>\n}', artist: '茉莉 {x}' });
   song.bars[0].section = song.chords[0].section = 'Verse "1" \\';
   const score = same(song);
-  assert.equal(score.title, "The 'one' ' two }");
+  assert.equal(score.title, "The 'one' ' ‹two› }");
   assert.equal(score.artist, '茉莉 {x}');
 });
