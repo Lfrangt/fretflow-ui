@@ -18,6 +18,30 @@ This repository includes the current web app, the separately hosted Python analy
 - Review and edit results, compare original and simulated playback, and export PDF chord charts or Beta notation, chord TXT/CSV, MIDI, MusicXML and Guitar Pro files.
 - Manually assign detected notes to Guitar 1 / Guitar 2, view and audition either part, and export separate instrument tracks in MIDI, MusicXML and Guitar Pro. This does not separate two guitars in mixed audio.
 
+## Ask your coding agent for a song
+
+With Claude Code or Codex, install the plugin once (it needs Node.js 22.18 or newer):
+
+```sh
+# Claude Code
+claude plugin marketplace add Lfrangt/fretflow-ui
+claude plugin install fretflow@fretflow
+
+# Codex
+codex plugin marketplace add Lfrangt/fretflow-ui
+codex plugin add fretflow@fretflow
+```
+
+Start a new session and name a song: "Use FretFlow to make me an easy version of Amazing Grace". Your agent writes the chords and TAB, checks that a hand can play them, and opens the song in the classroom on [www.fretflow.io](https://www.fretflow.io). Then keep talking: "simpler", "add a fill here", "make that a ninth chord".
+
+It runs on your computer with the agent you already have: FretFlow needs no account or API key, and the song travels in the part of the address that browsers do not send to a server.
+
+The part is written by your own AI and can contain wrong notes, so check it by ear, above all when it only had the name of the song. With a recording you have, it can listen first: that analysis also runs on your computer and is a download of several GB (macOS or Linux; WSL on Windows). See [the guide](docs/PLAY-A-SONG.md) and [the song format](docs/SONG-FILE.md).
+
+In a clone of this repository you can do the same without the plugin: open your agent in the folder, or try `node cli/fretflow.mjs send amazing-grace`. `setup` and `open` practise without the internet.
+
+**中文**：用 Claude Code 或 Codex 的人，按上面的命令装一次插件，开一个新会话，直接说「用 FretFlow 帮我扒一首《茉莉花》，简单一点」。你自己的 agent 写好和弦与六线谱，自动在 www.fretflow.io 的课堂里打开。之后说「这里加点花」，它改完再发一次。谱是你自己的 AI 写的，可能写错，要用耳朵核对。用的是你已有的 agent，不需要 FretFlow 账号或 API key。
+
 ## Run the web app
 
 Use **Node.js 22.18 or newer** and npm. Node.js 24 is recommended.

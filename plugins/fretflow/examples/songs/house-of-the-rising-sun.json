@@ -1,0 +1,42 @@
+{
+  "format": "fretflow-song/1",
+  "title": "House of the Rising Sun",
+  "artist": "Traditional",
+  "bpm": 100,
+  "meter": "6/8",
+  "key": "A minor",
+  "basis": "user",
+  "notes": "Public-domain folk song. Chords with a plain arpeggio to sing over.",
+  "pattern": "pick",
+  "sections": [
+    {
+      "name": "Verse",
+      "repeat": 2,
+      "bars": [
+        "Am",
+        "C",
+        "D",
+        "F",
+        "Am",
+        "C",
+        "E",
+        "E",
+        "Am",
+        "C",
+        "D",
+        "F",
+        "Am",
+        "E",
+        "Am",
+        "E"
+      ]
+    },
+    {
+      "name": "Ending",
+      "pattern": "whole",
+      "bars": [
+        "Am"
+      ]
+    }
+  ]
+}

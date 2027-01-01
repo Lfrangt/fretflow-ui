@@ -5,13 +5,15 @@ import { useLanguage } from "./language-provider";
 type Marker = { string: number; fret: number; interval: string; finger: number };
 const colorClass = (interval: string) => interval === "R" ? "root" : ["3", "b3"].includes(interval) ? "third" : ["5", "b5", "#5"].includes(interval) ? "fifth" : interval.includes("7") ? "seventh" : "extension";
 
-export function ChordThumbnail({ chord, markers }: { chord: string; markers: Marker[] }) {
+export function ChordThumbnail({ chord, markers: placed, capo = 0 }: { chord: string; markers: Marker[]; capo?: number }) {
   const { t } = useLanguage();
+  // Printed chord diagrams count from the capo; the fretboard counts from the nut.
+  const markers = capo ? placed.map(marker => ({ ...marker, fret: marker.fret - capo })) : placed;
   if (!markers.length) return <div className="chord-thumbnail empty-chord">{t(chord === "N.C." ? "Rest" : "Fingering needs review")}</div>;
   const fretted = markers.filter(marker => marker.fret > 0);
   const lowest = fretted.length ? Math.min(...fretted.map(marker => marker.fret)) : 1;
   const highest = fretted.length ? Math.max(...fretted.map(marker => marker.fret)) : 1;
-  const base = lowest;
+  const base = highest <= 4 ? 1 : lowest;
   const rows = Math.max(4, highest - base + 1);
   return <svg className="chord-thumbnail" viewBox="0 0 116 112" role="img" aria-label={t("{chord} fingering diagram", { chord })}>
     <title>{markers.map(marker => marker.fret > 0 ? t(marker.finger ? "String {string}, fret {fret}, finger {finger}" : "String {string}, fret {fret}", marker) : t("String {string}, open", marker)).join("; ")}</title>

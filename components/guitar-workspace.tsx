@@ -12,6 +12,8 @@ import { ToneGuide } from "./tone-guide";
 import { ChordFinder } from "./chord-finder";
 import { ScoreImport } from "./score-import";
 import type { ImportedChart } from "@/lib/score-import";
+import { useLocalSong, type LocalSong } from "./use-local-song";
+import { songVoicings, soundingChord } from "@/lib/song-shapes";
 import { FingeringPanel } from "./fingering-panel";
 import { suggestedVoicing, voicingCandidates, connectVoicings, PRACTICE_RANGE, type FretRange } from "@/lib/guitar-voicing";
 import { ChordThumbnail } from "./chord-thumbnail";
@@ -20,7 +22,7 @@ import { WorkspaceSheet } from "./workspace-sheet";
 import { WorkspaceIcon, type IconName } from "./workspace-icon";
 import type { Transcription } from "@/lib/transcription";
 import type { KeyName } from "@/lib/harmony";
-import { KEYS, chordDegree, detectKey, presetKeys } from "@/lib/harmony";
+import { KEYS, chordDegree, chordRoot, detectKey, presetKeys } from "@/lib/harmony";
 import { HarmonyScales } from "./harmony-scales";
 import { practicePerformance, soundingMidi, midiName, notePositions, practiceRange, stepAtTime, type PracticePerformance } from "@/lib/practice-performance";
 import { buildPerformanceHomeScore, homeScoreNotesAtTime, homeScoreTime } from "@/lib/home-practice-score";
@@ -396,6 +398,7 @@ export function GuitarWorkspace() {
   const [importedHarmony, setImportedHarmony] = useState<{ progression: string; key: string; degrees: string[] } | null>(null);
   const [importedTiming, setImportedTiming] = useState<{ progression: string; beats: number[] } | null>(null);
   const [importedChart, setImportedChart] = useState<{ progression: string; title: string; steps: ImportedChart["steps"]; source: ImportedChart["source"] } | null>(null);
+  const [localSong, setLocalSong] = useState<(LocalSong & { progression: string }) | null>(null);
   const [fretRange, setFretRange] = useState<FretRange>(PRACTICE_RANGE);
   const [pinnedShapes, setPinnedShapes] = useState<{ progression: string; shapes: Record<number, NoteMarker[]> }>({ progression: "", shapes: {} });
   const [finderShape, setFinderShape] = useState<NoteMarker[]>([]);
@@ -440,7 +443,11 @@ export function GuitarWorkspace() {
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const performanceData = importedPerformance?.progression === progressionText ? importedPerformance.data : null;
-  const homeScore = useMemo(() => performanceData ? buildPerformanceHomeScore(performanceData, fretRange) : null, [performanceData, fretRange]);
+  const activeLocalSong = localSong?.progression === progressionText ? localSong : null;
+  // A song's fret range counts from its capo, like its chord diagrams. The neck counts from the nut.
+  const songCapo = activeLocalSong?.capo ?? 0, songTuning = activeLocalSong?.tuning ?? "standard";
+  const neckRange = useMemo<FretRange>(() => ({ min: Math.min(21, fretRange.min + songCapo), max: Math.min(21, fretRange.max + songCapo) }), [fretRange, songCapo]);
+  const homeScore = useMemo(() => performanceData ? buildPerformanceHomeScore(performanceData, neckRange) : null, [performanceData, neckRange]);
   useEffect(() => {
     try { const saved = localStorage.getItem("fretflow:home-practice-display"); if (saved === "all" || saved === "tab" || saved === "chords") setHomeDisplay(saved); } catch { /* Session preference remains available. */ }
   }, []);
@@ -465,7 +472,7 @@ export function GuitarWorkspace() {
   const stepCount = practiceLabels.length;
   const activeDegree = degrees[activeIndex] ?? degrees[0] ?? "?";
   const chartSteps = importedChart?.progression === progressionText ? importedChart.steps : null;
-  const choicesByChord = useMemo(() => new Map([...new Set(progression)].map(chord => [chord, voicingCandidates(chord, fretRange, voicings[chord] ?? [])])), [progression, fretRange]);
+  const choicesByChord = useMemo(() => new Map([...new Set(progression)].map(chord => [chord, songVoicings(chord, fretRange, songCapo, songTuning, voicings[chord] ?? [])])), [progression, fretRange, songCapo, songTuning]);
   const connectedShapes = useMemo(() => connectVoicings(progression.map((chord, index) => {
     const pinned = pinnedShapes.progression === progressionText ? pinnedShapes.shapes[index] : undefined;
     const source = chartSteps?.[index]?.sourceShape;
@@ -517,7 +524,7 @@ export function GuitarWorkspace() {
   }, [homeScore, followsPerformance]);
   const playedPositions = homeScore && followsPerformance
     ? [...new Map(activeScoreNotes.map(note => [`${note.string}:${note.fret}`, { midi: note.midi, string: note.string, fret: note.fret, interval: midiName(note.midi), finger: 0 }])).values()]
-    : notePositions(playingMidis, performanceData?.tuning, fretRange, performanceData?.capo);
+    : notePositions(playingMidis, performanceData?.tuning, neckRange, performanceData?.capo);
 
   function readHomeScoreTime() {
     return followsPerformance ? performanceAudio.getTime() : 0;
@@ -626,7 +633,7 @@ export function GuitarWorkspace() {
     const chordMarkers = previewShape ?? connectedShapes[index] ?? [];
 
     chordMarkers.forEach((marker, index) => {
-      const midi = openStringMidi[marker.string] + marker.fret;
+      const midi = openStringMidi[marker.string] + marker.fret - (!previewShape && songTuning === "drop-d" && marker.string === 6 ? 2 : 0);
       const start = now + index * 0.018;
       const oscillator = context.createOscillator();
       const body = context.createOscillator();
@@ -959,6 +966,30 @@ export function GuitarWorkspace() {
     URL.revokeObjectURL(url);
   }
 
+  // "/?song=name" follows a song file on this computer, including later edits.
+  const localSongError = useLocalSong((song, refresh) => {
+    const data = practicePerformance(song.performance);
+    const text = song.chords.map(chord => canonicalChordLabel(chord.label)).join("  ");
+    const frets = song.performance.notes.map(note => note.fret);
+    const index = refresh ? Math.min(activeIndex, Math.max(0, data.steps.length - 1)) : 0;
+    noteAudio.pauseNow(); originalAudio.pauseNow(); stopChordSound(); setIsPlaying(false);
+    setLocalSong({ ...song, progression: text });
+    setProgressionText(text); setActivePresetId(null); setKeyChoice("auto");
+    setImportedChart({ progression: text, title: [song.title, song.artist].filter(Boolean).join(" · "), source: "manual",
+      steps: song.chords.map(chord => ({ chord: chord.label, beats: chord.end - chord.beat, section: chord.section, bar: chord.bar, sourceShape: chord.markers.length ? chord.markers : undefined })) });
+    setImportedPerformance({ progression: text, data });
+    setImportedTiming({ progression: text, beats: song.chords.map(chord => chord.end - chord.beat) });
+    const tonic = song.key ? chordRoot(song.key) : null;
+    setImportedHarmony(tonic ? { progression: text, key: song.key, degrees: song.chords.map(chord => chord.label === "N.C." ? "—" : chordDegree(chord.label, tonic)) } : null);
+    setFretRange({ min: 0, max: Math.max(5, ...frets.map(fret => fret - song.capo)) });
+    setPinnedShapes({ progression: text, shapes: {} });
+    setPerformanceMode(data.notes.length ? "notes" : "chords"); setPlayingMidis(soundingMidi(data, data.steps[index]?.start ?? 0));
+    playbackPositionRef.current.fraction = 0;
+    setActiveIndex(index);
+    if (!refresh) { setBpm(song.bpm); setLoopMode("full"); setLoopStart(0); }
+    else { setLoopStart(start => Math.min(start, Math.max(0, data.steps.length - 1))); if (song.bpm !== localSong?.bpm) setBpm(song.bpm); }
+  });
+
   function applyTranscriptionResult(result: Transcription, refresh = false) {
       const data = practicePerformance(result);
       if (!data.steps.length && !refresh) return;
@@ -1024,7 +1055,7 @@ export function GuitarWorkspace() {
       <button className="quiet-button" aria-label={t("Settings")} onClick={() => setPanel("settings")}><WorkspaceIcon name="settings" size={18} /><span>{t("Settings")}</span></button>
     </header>
 
-    <GuitarStage focusMode={focusMode} onFocusModeChange={setFocusMode} preferredRange={fretRange} guitar={activeGuitar} noteMode={showsNotePositions} tuning={performanceData?.tuning} markers={showsNotePositions ? playedPositions : markers} chord={showsNotePositions ? t(notePractice ? "Solo notes" : "Sounding notes") : activeChord} degree={showsNotePositions ? playingMidis.map(midiName).join(" · ") || t("Rest") : activeDegree} focused={isFocused} isPlaying={transportPlaying} chordDurationMs={chordDurationMs} onFocus={() => setIsFocused(true)} />
+    <GuitarStage focusMode={focusMode} onFocusModeChange={setFocusMode} preferredRange={neckRange} guitar={activeGuitar} noteMode={showsNotePositions} tuning={performanceData?.tuning} markers={showsNotePositions ? playedPositions : markers} chord={showsNotePositions ? t(notePractice ? "Solo notes" : "Sounding notes") : activeChord} degree={showsNotePositions ? playingMidis.map(midiName).join(" · ") || t("Rest") : activeDegree} focused={isFocused} isPlaying={transportPlaying} chordDurationMs={chordDurationMs} onFocus={() => setIsFocused(true)} />
     {showDiagram && !showsNotePositions ? <div className="practice-diagram"><ChordDiagram chord={activeChord} degree={activeDegree} markers={markers} /></div> : null}
 
     <section className="practice-dock" aria-label={t("Practice controls")}>
@@ -1043,12 +1074,14 @@ export function GuitarWorkspace() {
         </div>
       </div> : null}
       <div className="practice-fingering-bar"><button className="quiet-button tone-studio-shortcut" onClick={() => setPanel("sound")}><WorkspaceIcon name="sound" size={15} />{t("Tone Studio")}</button>{notePractice ? <><label>{t("Fretboard position")} <select aria-label={t("Fretboard position")} value={`${fretRange.min}:${fretRange.max}`} onChange={event => { const [min, max] = event.target.value.split(":").map(Number); chooseFretRange({ min, max }); }}>{![[0,5],[5,12],[8,17]].some(([min,max]) => min === fretRange.min && max === fretRange.max) && <option value={`${fretRange.min}:${fretRange.max}`}>{t("Frets {min}–{max}", fretRange)}</option>}{[[0,5],[5,12],[8,17]].map(([min,max]) => <option key={min} value={`${min}:${max}`}>{t("Frets {min}–{max}", {min,max})}</option>)}</select></label><small>{t("Suggested positions · frets measured from the nut")}</small></> : <><button className="quiet-button" onClick={() => { setIsPlaying(false); setPanel("chord-finder"); }}>{t("Find a chord")}</button><button className="quiet-button" onClick={() => { setIsPlaying(false); setPanel("fingering"); }}>{t("Fingering & video")} · {t("Frets {min}–{max}", fretRange)}</button><small>{t(chartSteps?.[activeIndex]?.sourceShape && !(pinnedShapes.progression === progressionText && pinnedShapes.shapes[activeIndex]) ? "Written in source score" : pinnedShapes.progression === progressionText && pinnedShapes.shapes[activeIndex] ? "Your chosen shape" : "Connected suggestions")}</small></>}</div>
-      {importedChart?.progression === progressionText && <p className="imported-score-caption">{importedChart.source !== "manual" && <>{t("From your chart")} · </>}{importedChart.title === "Imported chord chart" || importedChart.title === "Your progression" ? t(importedChart.title) : importedChart.title} · {t("Suggested practice voicings")}</p>}
+      {localSongError && <p role="alert" className="practice-audio-error">{t("Song file")}: {t(localSongError)}</p>}
+      {activeLocalSong ? <p className="imported-score-caption">{[activeLocalSong.title, activeLocalSong.artist].filter(Boolean).join(" · ")}{activeLocalSong.capo ? ` · ${t("Capo {fret}", { fret: activeLocalSong.capo })}` : ""} · {t(activeLocalSong.basis === "knowledge" ? "Written from memory. Check it by ear." : "Your own arrangement")}</p>
+        : importedChart?.progression === progressionText && <p className="imported-score-caption">{importedChart.source !== "manual" && <>{t("From your chart")} · </>}{importedChart.title === "Imported chord chart" || importedChart.title === "Your progression" ? t(importedChart.title) : importedChart.title} · {t("Suggested practice voicings")}</p>}
       {notePractice && !stepCount && <p role="status" className="solo-practice-empty">{t("Nothing remains in this practice range. Review the notes or adjust the score offset.")}</p>}
       <div className="home-practice-display-modes" role="group" aria-label={t("Practice display")}>
         {([["all", "Show all"], ["tab", "TAB only"], ["chords", "Chords only"]] as const).map(([mode, label]) => <button key={mode} type="button" aria-pressed={homeDisplay === mode} onClick={() => chooseHomeDisplay(mode)}>{t(label)}</button>)}
       </div>
-      {homeDisplay !== "chords" && <HomePracticeScoreView score={followsPerformance ? homeScore : null} getTime={readHomeScoreTime} seek={seekHomeScore}
+      {homeDisplay !== "chords" && <HomePracticeScoreView capo={activeLocalSong?.capo} score={followsPerformance ? homeScore : null} getTime={readHomeScoreTime} seek={seekHomeScore}
         interactionKey={`${performanceMode}:${panel ?? ""}:${transcriptionOpen}`}
         onUseNotes={!followsPerformance && homeScore?.notes.length ? () => switchPlaybackMode("notes") : undefined}
         onScrubStart={startHomeScrub} onScrubEnd={endHomeScrub} range={performanceData ? practiceRange(performanceData, loopMode, loopStart) : { start: 0, end: 0 }}
@@ -1057,7 +1090,7 @@ export function GuitarWorkspace() {
         {practiceLabels.map((label, index) => <button key={`${label}-${index}`} className={`${activeIndex === index ? "active" : ""} ${isInsideLoop(index) ? "in-loop" : "outside-loop"}`}
           ref={activeIndex === index ? activeChordRef : null}
           aria-label={notePractice ? `${label} · ${index + 1}` : `${label} ${degrees[index]}`} aria-pressed={activeIndex === index} onClick={() => selectChord(index)}>
-          {!notePractice && <ChordThumbnail chord={label} markers={connectedShapes[index] ?? []} />}
+          {!notePractice && <ChordThumbnail chord={label} markers={connectedShapes[index] ?? []} capo={activeLocalSong?.capo} />}
           <div className="home-chord-label"><span>{label}</span><small>{degrees[index]}</small></div>
         </button>)}
       </div>)}
@@ -1096,7 +1129,7 @@ export function GuitarWorkspace() {
         <p className="field-hint">{t("Follow the chord degrees across your progression. The small diagrams show finger numbers; the large fretboard shows intervals.")}</p>
         <div className="harmony-chords">{progression.map((chord, index) => <button key={`${chord}-${index}`} aria-pressed={activeIndex === index} onClick={() => selectChord(index)}><strong>{chord}</strong><span className="harmony-degree">{degrees[index]}</span><small>{t("Voicing")} · {(connectedShapes[index] ?? []).map(marker => marker.interval).join(" · ")}</small></button>)}</div>
         <HarmonyScales key={`${activeChord}-${keyChoice}`} chord={activeChord} referenceKey={keyChoice === "auto" ? undefined : keyChoice}
-          pitchClasses={markers.map(marker => (openStringMidi[marker.string] + marker.fret) % 12)} />
+          pitchClasses={markers.map(marker => (openStringMidi[marker.string] + marker.fret - songCapo - (songTuning === "drop-d" && marker.string === 6 ? 2 : 0)) % 12)} />
         <p className="field-hint">{importedHarmony?.progression === progressionText ? t("Key and chord degrees come from your imported analysis.") : t("Auto suggests a major-key reference. Change the key if your song resolves elsewhere.")}</p>
         <button className="secondary-button" onClick={() => { closePanel(); setIsPlaying(false); setTranscriptionOpen(true); }}><WorkspaceIcon name="import" size={17} />{t("Analyze video / audio")}</button>
       </div> : null}
@@ -1150,13 +1183,14 @@ export function GuitarWorkspace() {
         onChoose={shape => setPinnedShapes(previous => ({ progression: progressionText, shapes: { ...(previous.progression === progressionText ? previous.shapes : {}), [activeIndex]: shape } }))}
         pinned={Boolean(pinnedShapes.progression === progressionText && pinnedShapes.shapes[activeIndex])}
         onReset={() => setPinnedShapes(previous => { const shapes = { ...previous.shapes }; delete shapes[activeIndex]; return { ...previous, shapes }; })}
-        sourceShape={chartSteps?.[activeIndex]?.sourceShape} videoFile={referenceVideo} onVideo={setReferenceVideo} chordTime={chordReferenceTime} /> : null}
+        sourceShape={chartSteps?.[activeIndex]?.sourceShape} videoFile={referenceVideo} onVideo={setReferenceVideo} chordTime={chordReferenceTime} capo={songCapo} tuning={songTuning} /> : null}
       {panel === "chord-finder" ? <ChordFinder shape={finderShape} onChange={setFinderShape}
         onPreview={shape => { void playChordSound("", activeTone, true, activeIndex, undefined, shape); }}
         onAdd={(chord, shape) => {
           // Carry existing durations and chosen shapes into the extended chart.
           // Appending ends the recording-linked transport, whose timeline has no new step.
-          const steps = progression.map((chord, index) => ({ chord, beats: importedTiming?.progression === progressionText ? importedTiming.beats[index] ?? 2 : 2,
+          // The chord finder names what sounds, so a song with a capo switches to sounding names here.
+          const steps = progression.map((chord, index) => ({ chord: soundingChord(chord, songCapo), beats: importedTiming?.progression === progressionText ? importedTiming.beats[index] ?? 2 : 2,
             section: chartSteps?.[index]?.section ?? "", sourceShape: chartSteps?.[index]?.sourceShape }));
           steps.push({ chord, beats: 4, section: "", sourceShape: undefined });
           useImportedChart({ title: importedChart?.progression === progressionText ? importedChart.title : "Your progression", steps, bpm, source: "manual", notices: [] });

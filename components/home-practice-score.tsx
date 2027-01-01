@@ -15,6 +15,8 @@ type Props = {
   onUseNotes?: () => void;
   range: { start: number; end: number };
   interactionKey: string;
+  /** Print frets from the capo, to match chord diagrams drawn the same way. */
+  capo?: number;
 };
 const pixelsPerSecond = 76;
 
@@ -134,8 +136,8 @@ export function HomePracticeScoreView(props: Props) {
         {steps.map(step => <text className="home-tab-step-label" key={step.index} x={anchor + (step.start - time) * pixelsPerSecond} y="9">{step.index + 1}</text>)}
       </svg>
       {[...positions].map(([key, notes]) => {
-        const first = notes[0], label = [...new Set(notes.map(note => note.fret))].join("/");
-        const description = notes.map(note => `${t("Track {track}", { track: note.track ?? 1 })}: ${t("{pitch}, string {string}, fret {fret}, {seconds} seconds", { pitch: midiName(note.midi), string: note.string, fret: note.fret, seconds: Number(note.start.toFixed(2)) })}`).join("; ");
+        const first = notes[0], label = [...new Set(notes.map(note => note.fret - (props.capo ?? 0)))].join("/");
+        const description = notes.map(note => `${t("Track {track}", { track: note.track ?? 1 })}: ${t("{pitch}, string {string}, fret {fret}, {seconds} seconds", { pitch: midiName(note.midi), string: note.string, fret: note.fret - (props.capo ?? 0), seconds: Number(note.start.toFixed(2)) })}`).join("; ");
         return <button key={key} type="button" className={`home-tab-note${notes.some(note => note.start <= time && time < note.end) ? " is-active" : ""}`}
           style={{ left: anchor + (first.start - time) * pixelsPerSecond, top: 22 + (first.string - 1) * 13, width: Math.max(24, label.length * 7 + 8) }}
           aria-label={description} title={description} onClick={() => props.seek(first.start)}>{label}</button>;

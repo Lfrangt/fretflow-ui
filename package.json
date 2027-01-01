@@ -18,7 +18,12 @@
     "chords",
     "nextjs"
   ],
+  "bin": {
+    "fretflow": "cli/fretflow.mjs"
+  },
   "scripts": {
+    "fretflow": "node cli/fretflow.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

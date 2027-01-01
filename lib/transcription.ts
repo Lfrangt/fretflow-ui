@@ -9,6 +9,8 @@ export type Separation = { enabled: boolean; mode?: "none" | "guitar" | "instrum
 export type DetectedNote = {
   start: number; end: number; midi: number; name: string; activation: number;
   velocity?: number;
+  /** A written position, absolute from the nut. Detected notes have none. */
+  string?: number; fret?: number;
   track?: 1 | 2; track_edited?: boolean;
   excluded?: boolean; edited?: boolean; added?: boolean;
 };
