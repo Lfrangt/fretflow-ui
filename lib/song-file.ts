@@ -19,7 +19,7 @@ export type SongNote = { beat: number; end: number; string: number; fret: number
 export type SongChord = { beat: number; end: number; label: string; section: string; bar: number; markers: GuitarMarker[] };
 export type CompiledBar = { section: string; bar: number; beat: number; label: string };
 export type CompiledSong = {
-  title: string; artist: string; key: string; bpm: number; capo: number; tuning: Tuning; barBeats: number; beats: number;
+  title: string; artist: string; key: string; bpm: number; capo: number; tuning: Tuning; meter: string; barBeats: number; beats: number;
   basis: string; notes: string; bars: CompiledBar[]; chords: SongChord[]; tab: SongNote[];
 };
 export type SongProblem = { level: "error" | "warning"; where: string; message: string };
@@ -254,7 +254,7 @@ export function compileSong(input: unknown): SongResult {
   if (!problems.some(problem => problem.level === "error") && !chords.some(chord => chord.label !== "N.C.") && !tab.length) report("error", "sections", "The song has no chords and no notes.");
   if (problems.some(problem => problem.level === "error")) return { song: null, problems };
   return { problems, song: {
-    title, artist: typeof file.artist === "string" ? file.artist.trim().slice(0, 200) : "", key: file.key ?? "", bpm: file.bpm, capo, tuning, barBeats, beats: beat,
+    title, artist: typeof file.artist === "string" ? file.artist.trim().slice(0, 200) : "", key: file.key ?? "", bpm: file.bpm, capo, tuning, meter, barBeats, beats: beat,
     basis: file.basis ?? "", notes: typeof file.notes === "string" ? file.notes : "", bars, chords, tab
   } };
 }

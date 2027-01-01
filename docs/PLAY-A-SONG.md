@@ -5,7 +5,9 @@ song file, check it, and open it in the practice view on their computer. They ma
 not read music, so make the musical decisions yourself and explain them in plain words,
 in the language they write in.
 
-Run every command from the root of this repository.
+Commands are written as `node cli/fretflow.mjs`, run from the root of this repository. If you have
+the FretFlow plugin instead, `cli/fretflow.mjs` is in the plugin's folder: give its full path, from
+wherever you are. Songs are then kept in `FretFlow/songs` in the player's home folder.
 
 ## 1. Get ready
 
@@ -13,8 +15,8 @@ Run every command from the root of this repository.
 node cli/fretflow.mjs doctor
 ```
 
-If the web app is missing, run `node cli/fretflow.mjs setup`. It needs Node.js 22.18 or
-newer and takes about a minute. No account, API key or server of ours is involved.
+It needs Node.js 22.18 or newer. Nothing else has to be installed to write a song and open it on
+www.fretflow.io. No account or API key of ours is involved.
 
 ## 2. Settle what to make
 
@@ -63,7 +65,7 @@ Set `basis` to `recording`.
 node cli/fretflow.mjs new "Song title" --artist "Artist" --bpm 92 --key "G major"
 ```
 
-Edit the file it creates in `songs/`. [SONG-FILE.md](SONG-FILE.md) describes the format, and
+Edit the file it creates; the command prints where it is. [SONG-FILE.md](SONG-FILE.md) describes the format, and
 `examples/songs/` has a melody arrangement and a plain chord song.
 
 What makes it good to play:
@@ -93,17 +95,21 @@ wrong note.
 ## 6. Open it
 
 ```sh
-node cli/fretflow.mjs open song-title
+node cli/fretflow.mjs send song-title
 ```
 
-Give them the address it prints. Then tell them, briefly: the key and capo, which chords
-they need, what is certain and what to check by ear.
+This opens the song in the classroom on www.fretflow.io, in their own browser, where they practise.
+The song travels in the part of the address after `#`, which browsers do not send to a server. It is
+kept under "My practice" in that browser. If no page appears, for example because you run in a
+sandbox, give them the file or the address that the command prints.
 
-The open page follows the file. When they ask for a change ("simpler", "add a fill here",
-"make that a ninth chord", "a bit slower"), edit the file, run `check`, and tell them it has
-changed. They do not need to reload.
+Then tell them, briefly: the key and capo, which chords they need, what is certain and what to check
+by ear. When they ask for a change ("simpler", "add a fill here", "make that a ninth chord", "a bit
+slower"), edit the file, run `check`, and `send` it again.
 
-`node cli/fretflow.mjs stop` stops the servers when they are done.
+To practise without the internet, in a checkout of this repository only, run `setup` once (about a
+minute) and then `open` instead of `send`. That page follows the file, so edits show up by
+themselves. `node cli/fretflow.mjs stop` stops its server.
 
 Songs stay in `songs/`, which git ignores. Do not commit or publish someone's songs:
 an arrangement of a song under copyright is for their own practice.

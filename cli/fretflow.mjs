@@ -2,13 +2,22 @@
 // FretFlow on your own computer. No dependencies here: `setup` must run before npm install.
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openAsBlob, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { deflateRawSync } from "node:zlib";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const here = fileURLToPath(new URL("../", import.meta.url));
 const windows = process.platform === "win32";
-const state = path.join(root, ".fretflow");
+// As a plugin this command comes without the app, in a folder that every update replaces. Songs and the
+// recording analysis then live in the player's own folder; in a checkout everything stays in the checkout.
+const checkout = existsSync(path.join(here, "backend/app.py"));
+const home = checkout ? here : path.resolve(process.env.FRETFLOW_HOME || path.join(homedir(), "FretFlow"));
+const root = checkout ? here : path.join(home, "app");
+const state = path.join(home, ".fretflow");
+const site = (process.env.FRETFLOW_SITE || "https://www.fretflow.io").replace(/\/+$/, "");
+const SOURCE = "https://github.com/Lfrangt/fretflow-ui.git";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 class Stop extends Error {}
 const stop = message => { throw new Stop(message); };
@@ -16,14 +25,15 @@ const stop = message => { throw new Stop(message); };
 const HELP = `FretFlow: tell your coding agent a song, play it on the fretboard.
 
   fretflow make "<song>"        Open Claude Code or Codex here and ask for a song
-  fretflow setup                Install the web app
+  fretflow setup                Install the offline practice page
   fretflow setup audio          Also install the local recording analysis (several GB)
   fretflow doctor               Show what is ready on this computer
 
   fretflow new "<title>"        Create a song file        --artist --bpm --meter --key --capo
   fretflow check <song>         Find mistakes and hard fingerings
   fretflow tab <song>           Print the TAB             --tune  --width 100
-  fretflow open <song>          Play it in the browser    --no-browser
+  fretflow send <song>          Play it on www.fretflow.io    --no-browser
+  fretflow open <song>          Play it offline, from this computer    --no-browser
   fretflow list                 List your songs and the examples
 
   fretflow listen <recording>   Hear chords and notes in a file you have
@@ -37,6 +47,12 @@ The song format is described in docs/SONG-FILE.md.`;
 function onPath(command) {
   return spawnSync(windows ? "where" : "which", [command], { stdio: "ignore" }).status === 0;
 }
+/** An installed plugin gets the app, and with it the recording analysis, only when someone asks for it. */
+function getApp() {
+  if (existsSync(path.join(root, "backend/app.py"))) return;
+  mkdirSync(home, { recursive: true });
+  run("git", ["clone", "--depth", "1", SOURCE, root], { cwd: home });
+}
 const python = path.join(root, ".venv-audio/bin/python");
 const webReady = () => existsSync(path.join(root, "node_modules/next/package.json"));
 const vocalModel = () => existsSync(path.join(root, "vendor/demucs/955717e8-8726e21a.th"));
@@ -49,28 +65,30 @@ function run(command, args, options = {}) {
 
 function setup(part) {
   if (part && part !== "audio") stop(`There is no "${part}" to set up. Use "setup" or "setup audio".`);
-  if (!webReady()) run("npm", ["ci"]);
+  if (checkout) { if (!webReady()) run("npm", ["ci"]); }
+  else if (!part) return console.log("Nothing to install: songs open on the website. To read recordings on this computer, add \"audio\".");
   if (part === "audio") {
     if (windows) stop("Recording analysis needs macOS or Linux. On Windows, run FretFlow inside WSL.");
     const missing = ["uv", "ffmpeg", "git"].filter(command => !onPath(command));
     if (missing.length) stop(`Install ${missing.join(" and ")} first${process.platform === "darwin" ? `: brew install ${missing.join(" ")}` : "."}`);
+    getApp();
     if (process.platform === "darwin") {
       run("bash", ["scripts/setup.sh"]);
       run("bash", ["scripts/setup-vocals.sh"]);
     } else run("bash", ["scripts/setup-cloud.sh"]);
   }
-  console.log(`Ready. Try: ${self} open amazing-grace`);
+  console.log(`Ready. Try: ${part ? `${self} listen "song.mp3" --from 0 --to 60` : `${self} open amazing-grace`}`);
 }
 
 function doctor(json) {
   const report = {
     node: process.versions.node, web: webReady(), audio: audioReady(), vocalRemoval: vocalModel(),
-    ffmpeg: onPath("ffmpeg"), uv: onPath("uv"), agents: ["claude", "codex"].filter(onPath), folder: root
+    ffmpeg: onPath("ffmpeg"), uv: onPath("uv"), agents: ["claude", "codex"].filter(onPath), folder: home
   };
   if (json) return console.log(JSON.stringify(report, null, 2));
   const line = (ok, text, fix) => console.log(`${ok ? "ok     " : "missing"}  ${text}${ok ? "" : `  ->  ${fix}`}`);
   line(true, `Node.js ${report.node}`);
-  line(report.web, "Web app", `${self} setup`);
+  if (checkout) line(report.web, "Offline practice page (optional)", `${self} setup`);
   line(report.audio, "Recording analysis (optional)", `${self} setup audio`);
   if (report.audio) line(report.vocalRemoval, "Vocal removal (optional)", "npm run setup:vocals");
   line(report.agents.length > 0, `Coding agent${report.agents.length ? `: ${report.agents.join(", ")}` : ""}`, "install Claude Code or Codex");
@@ -81,7 +99,11 @@ async function songFile(name) {
   const { findSong, songId } = await import("../lib/song-store.ts");
   const given = path.resolve(process.cwd(), name);
   if (name.endsWith(".json") && existsSync(given)) return given;
-  return await findSong(root, name) ?? await findSong(root, songId(name)) ?? stop(`There is no song called "${name}". Run "${self} list".`);
+  for (const id of [name, songId(name)]) for (const folder of new Set([home, here])) {
+    const file = await findSong(folder, id);
+    if (file) return file;
+  }
+  return stop(`There is no song called "${name}". Run "${self} list".`);
 }
 
 async function load(name) {
@@ -112,8 +134,8 @@ async function create(title, options) {
   if (!title) stop('Give the song a title: fretflow new "My song"');
   const { songId } = await import("../lib/song-store.ts");
   const id = songId(title) || stop("The title needs at least one letter or number.");
-  const file = path.join(root, "songs", `${id}.json`);
-  if (existsSync(file)) stop(`songs/${id}.json already exists. Edit it, or choose another title.`);
+  const file = path.join(home, "songs", `${id}.json`);
+  if (existsSync(file)) stop(`${file} already exists. Edit it, or choose another title.`);
   const song = {
     format: "fretflow-song/1", title, artist: options.artist ?? "", bpm: Number(options.bpm ?? 90), meter: options.meter ?? "4/4",
     key: options.key ?? "C major", capo: Number(options.capo ?? 0), basis: "knowledge", notes: "", pattern: "strum",
@@ -124,7 +146,7 @@ async function create(title, options) {
   if (error) stop(`${error.where}: ${error.message}`);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(song, null, 2) + "\n");
-  console.log(`Created songs/${id}.json\nWrite the song in it, then run: ${self} check ${id}`);
+  console.log(`Created ${file}\nWrite the song in it, then run: ${self} check ${id}`);
 }
 
 const reach = async url => {
@@ -132,6 +154,25 @@ const reach = async url => {
 };
 const servers = path.join(state, "servers.json");
 const readServers = () => { try { return JSON.parse(readFileSync(servers, "utf8")); } catch { return {}; } };
+
+function browse(address) {
+  const [command, args] = process.platform === "darwin" ? ["open", [address]] : windows ? ["cmd", ["/c", "start", "", address]] : ["xdg-open", [address]];
+  spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+}
+
+/** Opens the song in the classroom on the website. It travels behind the # of the address, which browsers never send to a server. */
+async function send(name, browser) {
+  const { file, song, problems } = await load(name);
+  if (!song) { printProblems(problems); stop("Fix these before sending the song."); }
+  const { songTex } = await import("../lib/song-tex.ts");
+  const address = `${site}/classroom#song=${deflateRawSync(songTex(song), { level: 9 }).toString("base64url")}&title=${encodeURIComponent(song.title)}`;
+  mkdirSync(state, { recursive: true });
+  // A page that leads there: a long address does not fit on every system's command line.
+  const page = path.join(state, `${path.basename(file, ".json")}.html`);
+  writeFileSync(page, `<!doctype html><meta charset="utf-8"><title>FretFlow</title><script>location.replace(${JSON.stringify(address)})</script>\n`);
+  if (browser) browse(windows ? page : pathToFileURL(page).href);
+  console.log(`${song.title} ${browser ? "opens in the browser" : "is ready"}. If no page appears, open this file: ${page}\nOr this address:\n${address}\nIt is kept under "My practice" in that browser. After a change, send it again.`);
+}
 
 /** Starts a server that outlives this command, and waits until it answers. */
 async function start(name, command, args, env, ready, seconds) {
@@ -151,6 +192,7 @@ async function open(name, browser) {
   if (!song) { printProblems(problems); stop("Fix these before opening the song."); }
   const { findSong } = await import("../lib/song-store.ts");
   const id = path.basename(file, ".json");
+  if (!checkout) stop(`That needs a checkout of FretFlow: git clone ${SOURCE}. Or play it on the website: ${self} send ${id}`);
   if (await findSong(root, id) !== file) stop("Only songs in this checkout's songs folder can be opened. Move the file there first.");
   if (!webReady()) stop(`The web app is not installed. Run: ${self} setup`);
   const port = Number(process.env.FRETFLOW_PORT || 3210), base = `http://localhost:${port}`;
@@ -162,10 +204,7 @@ async function open(name, browser) {
   }
   const url = `${base}/?song=${encodeURIComponent(id)}`;
   console.log(`${song.title}: ${url}\nThe page follows the file, so later edits show up by themselves.`);
-  if (browser) {
-    const [command, args] = process.platform === "darwin" ? ["open", [url]] : windows ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
-    spawn(command, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
-  }
+  if (browser) browse(url);
 }
 
 async function listen(recording, options) {
@@ -228,6 +267,7 @@ function stopServers() {
 }
 
 function make(request, options) {
+  if (!checkout) stop("Ask your agent for the song directly; the plugin is already part of it.");
   if (!request) stop('Which song? For example: fretflow make "Amazing Grace, slow, fingerstyle"');
   const agent = options.agent ?? ["claude", "codex"].find(onPath);
   if (!["claude", "codex"].includes(agent) || !onPath(agent)) stop("Install Claude Code or Codex first, then run this again.");
@@ -236,7 +276,7 @@ function make(request, options) {
   process.exitCode = result.status ?? 1;
 }
 
-const self = "node cli/fretflow.mjs";
+const self = checkout ? "node cli/fretflow.mjs" : `node "${path.join(here, "cli/fretflow.mjs")}"`;
 // The shared TypeScript modules load directly; Node's note about that is not for the player.
 const warn = process.emitWarning.bind(process);
 process.emitWarning = (warning, ...rest) => { if (!/MODULE_TYPELESS|not specified and it doesn't parse/.test([warning, ...rest].map(item => item?.code ?? item).join(" "))) warn(warning, ...rest); };
@@ -261,9 +301,12 @@ try {
     const { textTab } = await import("../lib/song-tab.ts");
     console.log(textTab(song, Math.max(40, Number(values.width) || 100), values.tune));
   }
+  else if (command === "send") await send(words, !values["no-browser"]);
   else if (command === "open") await open(words, !values["no-browser"]);
   else if (command === "list") {
-    const songs = await (await import("../lib/song-store.ts")).listSongs(root);
+    const { listSongs } = await import("../lib/song-store.ts");
+    const songs = await listSongs(home);
+    if (!checkout) songs.push(...(await listSongs(here)).filter(song => !songs.some(own => own.id === song.id)));
     if (values.json) console.log(JSON.stringify(songs, null, 2));
     else for (const song of songs) console.log(`${song.id}${song.example ? "  (example)" : ""}`);
   }

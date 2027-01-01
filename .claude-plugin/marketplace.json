@@ -1,0 +1,6 @@
+{
+  "name": "fretflow",
+  "description": "FretFlow for your own coding agent",
+  "owner": { "name": "FretFlow" },
+  "plugins": [{ "name": "fretflow", "source": "./plugins/fretflow", "description": "Name a song, and your own agent writes the guitar part and opens it on www.fretflow.io." }]
+}

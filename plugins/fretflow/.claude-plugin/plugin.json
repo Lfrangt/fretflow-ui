@@ -1,0 +1,10 @@
+{
+  "name": "fretflow",
+  "version": "0.1.0",
+  "description": "Name a song, and your own agent writes the guitar part and opens it on www.fretflow.io.",
+  "author": { "name": "FretFlow", "url": "https://www.fretflow.io" },
+  "homepage": "https://www.fretflow.io",
+  "repository": "https://github.com/Lfrangt/fretflow-ui",
+  "license": "MIT",
+  "keywords": ["guitar", "tab", "chords", "music"]
+}

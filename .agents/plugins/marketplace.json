@@ -1,0 +1,10 @@
+{
+  "name": "fretflow",
+  "interface": { "displayName": "FretFlow" },
+  "plugins": [{
+    "name": "fretflow",
+    "source": { "source": "local", "path": "./plugins/fretflow" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Education"
+  }]
+}

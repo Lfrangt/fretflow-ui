@@ -1,0 +1,19 @@
+{
+  "name": "fretflow",
+  "version": "0.1.0",
+  "description": "Name a song, and your own agent writes the guitar part and opens it on www.fretflow.io.",
+  "author": { "name": "FretFlow", "url": "https://www.fretflow.io" },
+  "homepage": "https://www.fretflow.io",
+  "repository": "https://github.com/Lfrangt/fretflow-ui",
+  "license": "MIT",
+  "keywords": ["guitar", "tab", "chords", "music"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "FretFlow",
+    "shortDescription": "Play any song on guitar",
+    "longDescription": "Name a song, and your own agent writes the guitar part and opens it on www.fretflow.io.",
+    "developerName": "FretFlow",
+    "category": "Education",
+    "websiteURL": "https://www.fretflow.io"
+  }
+}
