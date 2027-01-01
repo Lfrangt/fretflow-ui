@@ -49,6 +49,14 @@ test('capo, drop D, metres, odd rhythms and rests keep their sound', () => {
   assert.equal(staff.tuning.at(-1), 38);
 });
 
+test('every key is one a staff can be written in, and every tempo one the classroom reads', () => {
+  for (const letter of 'ABCDEFG') for (const sign of ['', '#', 'b']) for (const mode of ['', ' major', ' minor']) same(compiled(['C'], { key: letter + sign + mode }));
+  assert.match(songTex(compiled(['C'], { key: 'G# major' })), /^\\ks Ab$/m);
+  assert.match(songTex(compiled(['C'], { bpm: 92.3333333333 })), /^\\tempo 92\.333$/m);
+  const metre = meter => compileSong({ format: 'fretflow-song/1', title: 'T', bpm: 60, meter, sections: [{ name: 'A', bars: ['C:33'] }] }).problems.some(one => one.where === 'meter');
+  assert.equal(metre('33/4'), true); assert.equal(metre('32/4'), false);
+});
+
 test('words from the song file cannot break the score', () => {
   const song = compiled(['C'], { title: 'The "one" \\ <two>\n}', artist: '茉莉 {x}' });
   song.bars[0].section = song.chords[0].section = 'Verse "1" \\';

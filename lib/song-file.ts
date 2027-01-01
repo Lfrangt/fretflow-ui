@@ -133,7 +133,7 @@ export function compileSong(input: unknown): SongResult {
   if (!title) report("error", "title", "Give the song a title.");
   if (!Number.isFinite(file.bpm) || file.bpm < 30 || file.bpm > 240) report("error", "bpm", "bpm must be a number from 30 to 240 (quarter notes per minute).");
   const meter = file.meter ?? "4/4", time = /^(\d{1,2})\/(2|4|8|16)$/.exec(meter);
-  if (!time || !Number(time[1])) report("error", "meter", "Write a time signature such as 4/4, 3/4 or 6/8.");
+  if (!time || !Number(time[1]) || Number(time[1]) > 32) report("error", "meter", "Write a time signature such as 4/4, 3/4 or 6/8.");
   const barBeats = time ? Number(time[1]) * 4 / Number(time[2]) : 4;
   const capo = file.capo ?? 0;
   if (!Number.isInteger(capo) || capo < 0 || capo > 12) report("error", "capo", "capo must be a whole number from 0 to 12.");

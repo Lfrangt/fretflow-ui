@@ -24,6 +24,12 @@ function spell(ticks: number, known = new Map<number, typeof WRITTEN | null>()):
   return known.get(ticks)!;
 }
 
+/** Keys no staff is written in, as the same key under its usual name. */
+const KEYS: Record<"major" | "minor", Record<string, string>> = {
+  major: { "D#": "Eb", "E#": "F", Fb: "E", "G#": "Ab", "A#": "Bb", "B#": "C" },
+  minor: { Cb: "B", Db: "C#", "E#": "F", Fb: "E", Gb: "F#", "B#": "C" }
+};
+
 // The classroom takes in only plain words, 200 characters at most.
 const quote = (text: string) => `"${text.replace(/[\s\u0000-\u001f]+/g, " ").replace(/["\\]/g, "'").replace(/</g, "‹").replace(/>/g, "›").trim().slice(0, 200)}"`;
 
@@ -32,7 +38,7 @@ export function songTex(song: CompiledSong) {
   const capo = song.capo, barTicks = Math.round(song.barBeats * BEAT);
   const shapes = new Map(song.chords.filter(chord => chord.markers.length).map(chord => [chord.label, chord.markers]));
   const lines = [
-    `\\title ${quote(song.title)}`, ...(song.artist ? [`\\artist ${quote(song.artist)}`] : []), `\\tempo ${song.bpm}`, ".",
+    `\\title ${quote(song.title)}`, ...(song.artist ? [`\\artist ${quote(song.artist)}`] : []), `\\tempo ${Number(song.bpm.toFixed(3))}`, ".",
     `\\track "Guitar"`, `\\staff {score tabs}`, `\\tuning (E4 B3 G3 D3 A2 ${song.tuning === "drop-d" ? "D2" : "E2"})`, ...(capo ? [`\\capo ${capo}`] : []), "\\instrument 24",
     ...[...shapes].map(([name, markers]) => `\\chord (${quote(name)} ${[1, 2, 3, 4, 5, 6].map(string => {
       const marker = markers.find(one => one.string === string);
@@ -73,9 +79,9 @@ export function songTex(song: CompiledSong) {
     });
     const head = [];
     if (!index) {
-      const [, root, mode] = /^([A-G][#b]?)(?: (major|minor))?$/.exec(song.key) ?? [];
+      const [, root, mode] = /^([A-G][#b]?)(?: (major|minor))?$/.exec(song.key) ?? [], scale = mode === "minor" ? "minor" : "major";
       head.push(`\\ts (${song.meter.replace("/", " ")})`);
-      if (root) head.push(`\\ks ${root}${mode === "minor" ? "minor" : ""}`);
+      if (root) head.push(`\\ks ${KEYS[scale][root] ?? root}${scale === "minor" ? "minor" : ""}`);
     }
     if (bar.section !== section || bar.bar === 1) head.push(`\\section ${quote(bar.section)}`);
     section = bar.section;

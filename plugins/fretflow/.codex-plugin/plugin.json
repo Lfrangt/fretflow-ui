@@ -10,8 +10,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "FretFlow",
-    "shortDescription": "Play any song on guitar",
-    "longDescription": "Name a song, and your own agent writes the guitar part and opens it on www.fretflow.io.",
+    "shortDescription": "Guitar parts written by your own AI",
+    "longDescription": "Name a song, and your own agent writes a guitar part and opens it on www.fretflow.io. The part is written by your AI and can contain wrong notes, so check it by ear.",
     "developerName": "FretFlow",
     "category": "Education",
     "websiteURL": "https://www.fretflow.io"
